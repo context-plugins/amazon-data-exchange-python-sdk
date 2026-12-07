@@ -1,0 +1,41 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Final, TypeAlias
+
+from ..core import ErrorMapper, RawError, decode_json
+from ..models.access_denied_exception import AccessDeniedException
+from ..models.internal_server_exception import InternalServerException
+from ..models.service_limit_exceeded_exception import ServiceLimitExceededException
+from ..models.throttling_exception import ThrottlingException
+from ..models.validation_exception import ValidationException
+
+CreateDataSetErrorBody: TypeAlias = (
+    ValidationException
+    | ServiceLimitExceededException
+    | AccessDeniedException
+    | ThrottlingException
+    | InternalServerException
+    | RawError
+)
+
+
+@dataclass(frozen=True, slots=True)
+class _CreateDataSetError:
+    def map(self, status_code: int, content: bytes) -> CreateDataSetErrorBody:
+        match status_code:
+            case 400:
+                return decode_json[ValidationException](content)
+            case 402:
+                return decode_json[ServiceLimitExceededException](content)
+            case 403:
+                return decode_json[AccessDeniedException](content)
+            case 429:
+                return decode_json[ThrottlingException](content)
+            case 500:
+                return decode_json[InternalServerException](content)
+            case _:
+                return RawError(status_code, content)
+
+
+create_data_set_error_mapper: Final[ErrorMapper[CreateDataSetErrorBody]] = _CreateDataSetError()
